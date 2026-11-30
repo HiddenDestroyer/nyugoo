@@ -1,0 +1,45 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Environment
+.env
+*.env
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+dist/
+build/
+.eggs/
+
+# Virtual environments
+venv/
+.venv/
+env/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Logs & state
+*.log
+portfolio_state.json
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# Claude local worktrees (session-specific, not committed)
+.claude/worktrees/
+.claude/scheduled_tasks.lock
+
+# Testing
+.pytest_cache/
+.coverage
+htmlcov/
+
+# OS
+#
+Thumbs.db

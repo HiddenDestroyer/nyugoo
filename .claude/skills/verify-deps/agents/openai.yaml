@@ -1,0 +1,5 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+interface:
+  display_name: "Verify dependencies"
+  short_description: "Check manifests and Windows resolution"
+  default_prompt: "Use $verify-deps to verify dependency manifests and the Windows package resolution."

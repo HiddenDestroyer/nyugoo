@@ -1,0 +1,33 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+-c constraints.txt
+
+# BEGIN RUNTIME DEPENDENCIES
+py-clob-client>=0.34.0,<1.0
+aiohttp>=3.14.4,<4.0
+# Transitive security floors. constraints.txt pins the reviewed versions.
+# certifi: GHSA-6q48-6c7w-9gw2 (emSign). urllib3 and multidict are already at
+# their patched releases; the floors keep a fresh resolve from drifting back.
+certifi>=2026.10.19
+urllib3>=2.8.0
+multidict>=6.9.1
+websockets>=12.0,<13.0
+pyyaml>=6.0,<7.0
+python-dotenv>=1.0.0,<2.0
+pydantic>=2.0.0,<3.0
+aiosqlite>=0.20.0,<1.0
+aiolimiter>=1.1.0,<2.0
+# END RUNTIME DEPENDENCIES
+
+# BEGIN TEST DEPENDENCIES
+# Test requirements remain broad so security fixes are eligible. constraints.txt
+# records the reviewed Windows resolution used by install and audit commands;
+# refresh it whenever these ranges or the runtime requirements change.
+pytest>=8.0.0
+pytest-asyncio>=0.23.0
+hypothesis>=6.0.0  # property-based invariant pins in tests/test_invariants.py
+# END TEST DEPENDENCIES
+
+# Optional (M16): Prometheus metrics export. The bot degrades gracefully to
+# no-op metrics when this is absent (see core/metrics.py). Uncomment / install to
+# enable the scrape endpoint via metrics_enabled in config.yaml.
+# prometheus-client>=0.20.0

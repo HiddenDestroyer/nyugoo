@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+set -euo pipefail
+
+skill_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+
+test -f "${skill_dir}/SKILL.md"
+test -f "${skill_dir}/bootstrap.sh"
+
+grep -q '^name: optimizer$' "${skill_dir}/SKILL.md"
+grep -q '^description:' "${skill_dir}/SKILL.md"
+bash -n "${skill_dir}/bootstrap.sh"

@@ -1,0 +1,115 @@
+# 📡 Signals → https://194-242-56-10.sslip.io/m/gh
+"""Tests for shared API-client session handling (pooling + creation race).
+
+These guard the lazy-session machinery in GammaClient/DataClient:
+  * concurrent first-callers must share ONE session (no orphaned ClientSession
+    leak when copier fires get_market + get_market_price via asyncio.gather);
+  * a legitimate 0.0 midpoint must be returned, not skipped as falsy.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from unittest.mock import patch
+
+import pytest
+
+from polymarket_copier.api.data_client import DataClient
+from polymarket_copier.api.gamma_client import GammaClient
+from tests.conftest import FakeSession
+
+
+class _FakeConnector:
+    def __init__(self, *args, **kwargs):
+        pass
+
+
+class _FakeClientSession:
+    """Counts how many sessions get constructed."""
+
+    instances = 0
+
+    def __init__(self, *args, **kwargs):
+        type(self).instances += 1
+        self.closed = False
+
+    async def close(self):
+        self.closed = True
+
+
+@pytest.fixture(autouse=True)
+def _reset_counter():
+    _FakeClientSession.instances = 0
+    yield
+
+
+class TestSessionOwnership:
+    @pytest.mark.parametrize("client_factory", [GammaClient, DataClient])
+    async def test_replacement_for_closed_external_session_is_owned(self, client_factory):
+        """Internally created replacements must be closed by the client."""
+        import aiohttp
+
+        external = aiohttp.ClientSession()
+        client = client_factory(session=external)
+        try:
+            assert await client._get_session() is external
+            await client.close()
+            assert not external.closed
+        finally:
+            await external.close()
+
+        replacements = await asyncio.gather(*(client._get_session() for _ in range(25)))
+        replacement = replacements[0]
+        try:
+            assert all(session is replacement for session in replacements)
+            assert replacement is not external
+            assert not replacement.closed
+            await client.close()
+            assert replacement.closed
+        finally:
+            await replacement.close()
+
+
+@pytest.mark.parametrize("client_factory", [GammaClient, DataClient])
+@pytest.mark.asyncio
+async def test_concurrent_get_session_creates_single_session(client_factory):
+    client = client_factory()
+    with patch("aiohttp.ClientSession", _FakeClientSession), patch("aiohttp.TCPConnector", _FakeConnector):
+        sessions = await asyncio.gather(*[client._get_session() for _ in range(25)])
+
+    # Exactly one session built, and every caller got that same object.
+    assert _FakeClientSession.instances == 1
+    assert len({id(s) for s in sessions}) == 1
+
+
+@pytest.mark.asyncio
+async def test_get_session_reuses_open_session():
+    client = GammaClient()
+    with patch("aiohttp.ClientSession", _FakeClientSession), patch("aiohttp.TCPConnector", _FakeConnector):
+        first = await client._get_session()
+        second = await client._get_session()
+    assert first is second
+    assert _FakeClientSession.instances == 1
+
+
+@pytest.mark.asyncio
+async def test_get_market_price_accepts_zero_midpoint():
+    """A genuine 0.0 midpoint is valid in [0, 1] and must not be dropped."""
+    client = GammaClient()
+    from unittest.mock import AsyncMock
+
+    session = FakeSession({"mid": 0.0})
+    with patch.object(client, "_get_session", new_callable=AsyncMock, return_value=session):
+        price = await client.get_market_price("token-1")
+    assert price == 0.0
+
+
+@pytest.mark.asyncio
+async def test_get_market_price_falls_through_to_midpoint_key():
+    client = GammaClient()
+    from unittest.mock import AsyncMock
+
+    session = FakeSession({"midpoint": "0.33"})
+    with patch.object(client, "_get_session", new_callable=AsyncMock, return_value=session):
+        price = await client.get_market_price("token-1")
+    assert price == pytest.approx(0.33)

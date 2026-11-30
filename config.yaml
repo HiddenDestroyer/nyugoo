@@ -1,0 +1,71 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+mode: paper
+polling_interval_seconds: 8
+poll_jitter_seconds: 2.0          # H17: randomize poll cadence (front-run resistance; 0 disables)
+metrics_enabled: false            # M16: expose Prometheus metrics (no-op if prometheus-client absent)
+metrics_port: 9090                # M16: scrape endpoint port
+metrics_refresh_seconds: 5.0      # M16: gauge refresh interval
+
+trader_selection:
+  min_pnl: 10000
+  min_win_rate: 0.55
+  min_trades: 50                    # must match config.py default; cycle gate inside the 500-row window
+  rebalance_days: 7
+  half_life_days: 7                 # L4: must match config.py default; 14 let dormant traders retain score
+  max_top_traders: 5
+
+copy_trading:
+  size_multiplier: 0.5
+  max_trade_pct: 0.02
+  max_trader_allocation: 0.05
+  max_price_deviation: 0.02
+  max_concurrent_positions: 10
+  max_positions_per_token: 3      # M9: cap copies on one token (0 disables)
+  revalidate_edge_before_order: true  # M1: re-check the quote before reserving exposure
+  entry_order_type: FOK           # M5: all-or-nothing immediate entry fill
+  exit_order_type: FAK            # M5: take available liquidity now on exit
+  live_order_timeout_seconds: 8.0   # M12: resting (GTC/GTD) live order timeout; 0 disables
+  live_retry_slippage_pct: 0.02     # M12: wider cap for the single retry (>= base, <= 0.05)
+  live_order_max_retries: 1         # M12: retry at most once after a confirmed non-fill
+  slippage_size_threshold_usdc: 500.0  # M11: above this notional, slippage scales with size
+  slippage_size_coeff: 0.5             # M11: sqrt-impact strength (0 disables scaling)
+  slippage_size_max_mult: 3.0          # M11: cap on the size multiplier
+  min_market_volume: 5000
+  max_trade_age_seconds: 12
+  mirror_source_exits: true
+  paper_fill_slippage_pct: 0.005
+  # Fallback only (live CLOB/Gamma fee data wins when available). 0.08 gives
+  # a 2% peak fee at p=0.5 -- above every real category cap, so an unpriced
+  # market is never under-charged when live fee data is unavailable.
+  paper_taker_fee_rate: 0.08
+  kelly_enabled: false
+  kelly_fraction_multiplier: 0.25
+  kelly_min_trades: 50            # M3: raised 20 -> 50 so early luck can't oversize
+
+risk_management:
+  tp_range_fraction: 0.40
+  sl_range_fraction: 0.25
+  low_entry_threshold: 0.20       # L5: below this entry, taper the TP fraction
+  low_entry_tp_fraction: 0.25     # L5: TP fraction floor at the price floor
+  min_tp_abs: 0.03
+  min_sl_abs: 0.02
+  trailing_stop_fraction: 0.40    # H1: must match config.py default; 0.15 exits on ~7% pullback (normal noise)
+  time_exit_hours: 48
+  time_exit_min_range_move: 0.10
+  daily_loss_limit_pct: 0.03
+  max_market_exposure_pct: 0.08
+  resolution_blackout_hours: 24.0
+  drawdown_stop_pct: 0.08
+  cooldown_after_losses: 3
+  cooldown_minutes: 60
+  fail_closed_on_missing_data: true
+
+# Live-readiness gate: refuses to start live mode until enough paper
+# evidence exists. Never blocks paper mode.
+forward_paper_gate_enabled: true
+forward_paper_min_trades: 50
+forward_paper_min_net_pnl_usd: 0.0
+
+logging:
+  level: INFO
+  file: trades.log
